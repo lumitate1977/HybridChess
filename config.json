@@ -1,0 +1,24 @@
+{
+  "engine_name": "HybridChess",
+  "version": "0.1.0",
+  "search": {
+    "max_depth": 4,
+    "quiescence_depth": 8,
+    "use_transposition_table": true
+  },
+  "evaluation": {
+    "use_neural_network": false,
+    "neural_weight": 1.0
+  },
+  "neural_network": {
+    "input_planes": 18,
+    "channels": 64,
+    "residual_blocks": 4,
+    "checkpoint": "models/latest.pt"
+  },
+  "training": {
+    "learning_rate": 0.0003,
+    "batch_size": 128,
+    "epochs": 5
+  }
+}
