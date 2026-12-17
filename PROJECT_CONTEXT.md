@@ -41,8 +41,18 @@ This is a separate project from the user's existing StockfishNN project. Do not 
 - `self_play.py`: random-play smoke test; not yet quality self-play.
 - `benchmark.py`: deterministic search smoke test.
 - `uci.py`: minimal UCI protocol.
+- `gui.py`: pygame desktop board connected to the custom search engine.
 - `config.json`: initial settings.
 - `models/`, `data/`, `games/`, `logs/`: local artifact directories; large generated artifacts are git-ignored.
+
+## Graphical interface milestone
+
+- Added `gui.py`, a pygame desktop board using `python-chess` for all legal move validation.
+- Supports click-to-move, drag-and-drop, legal destination markers, last-engine-move highlighting, undo, restart, side selection, and adjustable search depth.
+- Engine search runs in a background thread to keep the UI responsive.
+- Promotions currently default to queen; a dedicated promotion chooser is a follow-up improvement.
+- Added `pygame` to `requirements.txt`.
+- GUI has been committed but has not yet been run on the user's Windows machine. Treat it as unverified until the user launches it and shares any errors.
 
 ## Current status — v0.1.0 scaffold
 
@@ -50,9 +60,9 @@ The initial repository has a runnable handcrafted baseline search and minimal UC
 
 ## Immediate next steps
 
-1. Install dependencies on Windows and run `python engine.py`.
-2. Fix any runtime issues found by smoke tests.
-3. Add search correctness tests (mate finding, stalemate, legal move return, terminal positions).
+1. Install dependencies on Windows and run `python gui.py`; fix any runtime issues from the first launch.
+2. Add a dedicated promotion chooser, move list, evaluation display, and analysis controls to the GUI.
+3. Add search correctness tests (mate finding, stalemate, legal move return, terminal positions), including the quiescence-in-check fix.
 4. Add transposition table, principal-variation move ordering, killer/history heuristics, and robust time management.
 5. Add a validated neural inference wrapper and connect it as an optional evaluator.
 6. Define a versioned self-play dataset format and training targets.
