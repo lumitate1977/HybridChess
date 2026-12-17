@@ -37,8 +37,8 @@ This is a separate project from the user's existing StockfishNN project. Do not 
 - `search.py`: alpha-beta search and quiescence.
 - `evaluation.py`: handcrafted baseline evaluation.
 - `neural_network.py`: board encoding and value network.
-- `train.py`: training entry point scaffold.
-- `self_play.py`: random-play smoke test; not yet quality self-play.
+- `train.py`: resumable PyTorch value-network trainer for the version-1 self-play dataset.
+- `self_play.py`: baseline-engine self-play generator; creates persistent position/outcome NPZ data and PGN archives.
 - `benchmark.py`: deterministic search smoke test.
 - `uci.py`: minimal UCI protocol.
 - `gui.py`: pygame desktop board connected to the custom search engine.
@@ -74,3 +74,23 @@ The initial repository has a runnable handcrafted baseline search and minimal UC
 - Keep generated large artifacts out of Git by default; document backup/export practices before cleanup.
 - Preserve a known-good baseline and benchmark results before changing search or evaluation.
 - Update this file after meaningful architectural, configuration, or benchmark changes.
+
+## Initial training pipeline milestone
+
+- Replaced random-play smoke testing with baseline-search self-play generation in `self_play.py`.
+- Position tensors use the existing 18-plane board encoding. Targets are final game outcomes from the side-to-move perspective.
+- Dataset is appended to `data/selfplay_v1.npz`; games are appended to `games/selfplay.pgn`.
+- Games reaching the configured ply cap are labeled as draws. This is an approximation and can introduce noisy targets.
+- Replaced the `train.py` placeholder with a CPU-compatible PyTorch trainer using MSE value loss, gradient clipping, and AdamW.
+- Checkpoints save to `models/latest.pt` and numbered `models/cycle_XXXX.pt`; `--resume` restores model and optimizer state.
+- This is bootstrap self-play from the current handcrafted engine, not Stockfish-supervised or high-strength training.
+- The trained checkpoint is not yet connected to search. It must be evaluated before enabling it.
+- User must run the scripts locally; no self-play or model training has been executed on the user's computer yet.
+
+## Training commands
+
+```bash
+python self_play.py --games 8 --depth 2
+python train.py --epochs 5 --batch-size 64
+python train.py --resume --epochs 5
+```
