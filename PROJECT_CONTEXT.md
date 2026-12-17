@@ -99,6 +99,18 @@ The initial repository has a runnable handcrafted baseline search and minimal UC
 - User's supplied executable is configured as the default path in the script. It can be overridden with `--engine`.
 - README documents the teacher workflow. This is implemented in GitHub but has not yet been run on the user's PC. Next: pull, run the script, and share the complete output or traceback. Do not start training until the teacher archive is successfully created and inspected.
 
+
+## First Stockfish teacher batch verified — 2026-12-17
+
+- User ran `generate_teacher_data.py` successfully using the configured local Stockfish executable.
+- The script read 320 archived positions and evaluated 64 evenly spaced positions at Stockfish depth 10.
+- All 64 evaluations completed and were saved to `data/teacher/stockfish_teacher_v1.npz`.
+- Reported sample targets ranged from approximately -0.262 to +0.508; all were bounded and expressed from the side-to-move perspective.
+- This confirms Stockfish UCI startup, analysis, score conversion, board encoding, and teacher archive writing on the user's Windows PC.
+- Do not train on only 64 samples as a serious model; use all 320 archived positions for a more useful initial experiment. To keep the existing 64-sample archive untouched, create a separate all-position archive under a separate data directory, e.g. `python generate_teacher_data.py --max-positions 0 --output data/teacher_all/stockfish_teacher_all_v1.npz`.
+- Then train only from that directory with `python train.py --data-dir data/teacher_all --epochs 5 --batch-size 32`. This avoids mixing in the weak all-draw bootstrap dataset or duplicating the existing 64-sample archive.
+- The dataset is still small and comes from only four similar baseline self-play games; treat training as a pipeline smoke test, not a meaningful strength improvement. The trained network remains disconnected from search.
+
 ## Training commands
 
 ```bash
