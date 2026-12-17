@@ -60,6 +60,11 @@ def main() -> None:
     models_dir = Path("models")
     models_dir.mkdir(parents=True, exist_ok=True)
     latest_path = models_dir / "latest.pt"
+    if latest_path.exists() and not args.resume:
+        raise FileExistsError(
+            f"{latest_path} already exists. Use --resume to continue training "
+            "without overwriting the existing checkpoint with a fresh model."
+        )
     model = ChessValueNetwork(args.channels, args.blocks).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     start_epoch = 0
