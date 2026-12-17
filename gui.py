@@ -1,16 +1,18 @@
 """HybridChess graphical desktop interface (pygame + python-chess).
 
-Run with: python gui.py
-The engine search runs on a worker thread so the board remains responsive.
+Run baseline: python gui.py
+Run with neural evaluator: python gui.py --neural
 """
 from __future__ import annotations
 
+import argparse
 import queue
 import threading
 
 import chess
 import pygame
 
+from evaluation import set_neural_evaluation, neural_evaluation_status
 from search import find_best_move
 
 WIDTH, HEIGHT = 900, 720
@@ -67,7 +69,7 @@ class HybridChessGUI:
             try:
                 move = find_best_move(snapshot, max_depth=self.engine_depth)
                 self.result_queue.put((move, None))
-            except Exception as exc:  # surface worker errors in the UI
+            except Exception as exc:
                 self.result_queue.put((None, str(exc)))
         threading.Thread(target=worker, daemon=True).start()
 
@@ -149,7 +151,6 @@ class HybridChessGUI:
         if target is not None:
             candidates = [m for m in self.legal_targets if m.to_square == target]
             if candidates:
-                # Default to queen when promoting.
                 move = next((m for m in candidates if m.promotion == chess.QUEEN), candidates[0])
                 self.try_move(move)
                 return
@@ -182,7 +183,6 @@ class HybridChessGUI:
     def undo(self) -> None:
         if self.engine_thinking:
             return
-        # Undo the human move and the preceding engine move, if present.
         plies = 1
         if len(self.history) >= 3:
             plies = 2
@@ -242,7 +242,6 @@ class HybridChessGUI:
             rect = self.square_rect(square)
             color = WHITE_PIECE if piece.color else BLACK_PIECE
             glyph = PIECE_SYMBOLS[piece.piece_type]
-            # Render a dark outline for contrast on both square colors.
             outline = self.piece_font.render(glyph, True, (30, 30, 30))
             face = self.piece_font.render(glyph, True, color)
             self.screen.blit(outline, outline.get_rect(center=(rect.centerx + 1, rect.centery + 2)))
@@ -257,14 +256,17 @@ class HybridChessGUI:
 
     def draw_panel(self) -> None:
         self.screen.blit(self.title_font.render("HybridChess", True, (245, 245, 245)), (PANEL_X, 44))
+        enabled, weight, _ = neural_evaluation_status()
+        evaluator = f"Evaluator: Neural blend {weight:.0%}" if enabled else "Evaluator: Handcrafted baseline"
         lines = [
             f"Human: {'White' if self.human_color else 'Black'}",
             f"Search depth: {self.engine_depth}",
+            evaluator,
             "",
             self.status,
             "",
             "Controls",
-            "Click a piece, then a square",
+            "Click/drag pieces to move",
             "U: undo",
             "R: restart",
             "C: change side (new game)",
@@ -273,16 +275,14 @@ class HybridChessGUI:
         ]
         y = 100
         for line in lines:
-            color = (235, 235, 235) if line else (BG)
+            color = (235, 235, 235) if line else BG
             surface = self.font.render(line, True, color)
             self.screen.blit(surface, (PANEL_X, y))
             y += 34 if line else 18
         if self.board.is_check():
-            check = self.font.render("CHECK", True, (255, 100, 100))
-            self.screen.blit(check, (PANEL_X, HEIGHT - 92))
+            self.screen.blit(self.font.render("CHECK", True, (255, 100, 100)), (PANEL_X, HEIGHT - 92))
         if self.board.is_game_over():
-            result = self.board.result()
-            self.screen.blit(self.font.render("Result: " + result, True, (255, 220, 120)), (PANEL_X, HEIGHT - 55))
+            self.screen.blit(self.font.render("Result: " + self.board.result(), True, (255, 220, 120)), (PANEL_X, HEIGHT - 55))
 
     def change_side(self) -> None:
         if self.engine_thinking:
@@ -323,5 +323,18 @@ class HybridChessGUI:
         pygame.quit()
 
 
-if __name__ == "__main__":
+def main() -> None:
+    parser = argparse.ArgumentParser(description="HybridChess graphical interface")
+    parser.add_argument("--neural", action="store_true", help="enable the trained value network")
+    parser.add_argument("--checkpoint", default="models/teacher_all/latest.pt")
+    parser.add_argument("--neural-weight", type=float, default=0.15,
+                        help="neural blend weight from 0.0 to 1.0")
+    args = parser.parse_args()
+    if args.neural:
+        set_neural_evaluation(True, args.checkpoint, args.neural_weight)
+        print(f"Neural evaluation enabled: {args.checkpoint} (weight {args.neural_weight:.0%})")
     HybridChessGUI().run()
+
+
+if __name__ == "__main__":
+    main()
