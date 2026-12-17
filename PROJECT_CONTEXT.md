@@ -102,3 +102,15 @@ python train.py --resume --epochs 5
 - GitHub commit: `ad4599c0cfadcab3687939e89c53d877c132ca35`.
 - This is a source-level fix; it has not yet been run on the user's Windows machine. The self-play batch and training have therefore not been confirmed successful.
 - Next verification: pull the commit, rerun the small self-play batch, and share the complete output or next traceback. Do not start training until self-play creates or appends the dataset successfully.
+
+## Latest local self-play run — 2026-12-17
+
+- After the castling-constant fix, the user's self-play process progressed beyond board encoding and completed at least the first three games.
+- Reported output so far:
+  - Game 1/4: draw, 80 positions.
+  - Game 2/4: draw, 80 positions.
+  - Game 3/4: draw, 80 positions.
+- The command used the configured 80-ply cap. Since capped unfinished games are currently adjudicated as draws, these games produce draw labels for all saved positions. This is a weak/noisy training signal and should not be used as the first training batch without review.
+- Game 4 output has not yet been reported. The run demonstrates that the previous chess.KING_SIDE startup error is no longer blocking execution, but the complete batch and dataset write are not yet confirmed.
+- Next engineering task: improve self-play targets before training. Prefer a teacher evaluation at each saved position (e.g. Stockfish, if available) or a carefully designed adjudication scheme; simply labeling every position from a ply-capped game as a draw risks teaching the value network to predict draws indiscriminately.
+- Do not delete or overwrite any existing self-play archive, PGN, or checkpoints while changing this pipeline.
