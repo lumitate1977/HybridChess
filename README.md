@@ -2,7 +2,7 @@
 
 A Python hybrid chess engine combining traditional game-tree search with a learned neural-network position evaluator.
 
-**Current status:** initial development scaffold. The first milestone is a working legal-move engine with alpha-beta search and a transparent handcrafted evaluation. Neural evaluation and self-play training will be added incrementally and benchmarked against a fixed baseline.
+**Current status:** experimental engine with a working handcrafted search baseline and an optional PyTorch value network. Neural evaluation remains opt-in and must be match-tested against the baseline.
 
 ## Goals
 
@@ -19,6 +19,7 @@ A Python hybrid chess engine combining traditional game-tree search with a learn
 - PyTorch
 - python-chess
 - NumPy
+- pygame (desktop GUI)
 
 Install:
 
@@ -29,17 +30,31 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Run a quick local test:
+Run the baseline engine:
 
 ```bat
 python engine.py
-```
-
-Run the UCI engine:
-
-```bat
+python gui.py
 python uci.py
 ```
+
+Run the GUI with the trained teacher checkpoint:
+
+```bat
+python gui.py --neural --checkpoint models/teacher_all/latest.pt --neural-weight 0.15
+```
+
+The default remains the handcrafted baseline. The neural evaluator loads the checkpoint only when explicitly enabled. Its output is converted back from the training target scale (tanh(cp/600)) and blended with the handcrafted score. Start with a small blend (15%); this is an experiment, not a proven strength improvement.
+
+For UCI, send these commands after the engine's `uci` handshake:
+
+```text
+setoption name NeuralCheckpoint value models/teacher_all/latest.pt
+setoption name NeuralWeight value 15
+setoption name UseNeuralNetwork value true
+```
+
+Set `UseNeuralNetwork` to false to return to the baseline. `NeuralWeight` is a percentage from 0 to 100.
 
 ## Project layout
 
@@ -47,13 +62,14 @@ python uci.py
 |---|---|
 | `engine.py` | Simple command-line smoke test |
 | `search.py` | Iterative-deepening alpha-beta search |
-| `evaluation.py` | Handcrafted baseline evaluation |
-| `neural_network.py` | PyTorch value network and board encoding |
+| `evaluation.py` | Handcrafted baseline and optional neural blending |
+| `neural_network.py` | Board encoding and value network |
 | `train.py` | Training entry point |
 | `self_play.py` | Baseline-engine self-play data generation |
-| `generate_teacher_data.py` | Stockfish-supervised value-target generation from PGN archives |
-| `benchmark.py` | Match/benchmark utilities |
+| `generate_teacher_data.py` | Stockfish-supervised value-target generation |
+| `benchmark.py` | Search benchmark |
 | `uci.py` | UCI protocol loop |
+| `gui.py` | Pygame desktop interface |
 
 ## Development principles
 
@@ -65,40 +81,9 @@ python uci.py
 
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the living technical plan and development log.
 
-## Disclaimer
-
-This is an experimental hobby chess engine, not a competitive replacement for Stockfish. Strength will be measured empirically as the project develops.
-
-## Graphical interface
-
-Install dependencies with `pip install -r requirements.txt`, then launch the desktop board with:
-
-```bash
-python gui.py
-```
-
-The pygame interface supports click-to-move and drag-and-drop, legal-move indicators, move highlighting, undo, restart, choosing the human side, and adjusting search depth with `+` / `-`. The engine searches on a background thread so the board remains responsive. Pawn promotions currently default to a queen. This is an initial GUI, not yet a full Chess.com feature set.
-
-## Bootstrap self-play
-
-Generate self-play positions with the current handcrafted search engine:
-
-```bash
-python self_play.py --games 8 --depth 2
-```
-
-This appends positions and side-to-move game-result targets to
-`data/selfplay_v1.npz`, and appends PGNs to `games/selfplay.pgn`.
-Games reaching the ply cap are currently labeled as draws, which can produce
-poor training targets. Keep this bootstrap archive separate from teacher data.
-
 ## Stockfish teacher data
 
-The teacher-data script reads archived games from `games/selfplay.pgn`,
-evaluates selected positions with a local Stockfish executable, and saves
-side-to-move value targets separately at
-`data/teacher/stockfish_teacher_v1.npz`. It does not modify the original
-self-play NPZ or PGN.
+The teacher-data script reads archived games from `games/selfplay.pgn`, evaluates positions with a local Stockfish executable, and saves side-to-move value targets separately under `data/teacher`. It does not modify the original self-play NPZ or PGN.
 
 On the configured Windows machine, the default executable path is:
 
@@ -106,23 +91,20 @@ On the configured Windows machine, the default executable path is:
 C:\Users\thoma\Downloads\stockfish\stockfish-windows-x86-64-universal.exe
 ```
 
-Generate a small first batch (64 positions at depth 10 by default):
+Generate the full teacher archive:
 
-```bash
-python generate_teacher_data.py
+```bat
+python generate_teacher_data.py --max-positions 0 --output data/teacher_all/stockfish_teacher_all_v1.npz
 ```
 
-To evaluate every position in the PGN archive, use `--max-positions 0`.
-To choose another executable, pass `--engine "C:\path\to\stockfish.exe"`.
-The script refuses to overwrite an existing teacher archive unless
-`--append` is supplied. Use a different `--output` path for a separate run.
+Train in an isolated checkpoint directory:
 
-Train only on the Stockfish-labelled dataset:
-
-```bash
-python train.py --data-dir data/teacher --epochs 5 --batch-size 64
+```bat
+python train.py --data-dir data/teacher_all --models-dir models/teacher_all --epochs 5 --batch-size 32
 ```
 
-The trainer's data directory is deliberate: pointing it at `data` would
-also load the weak capped-draw bootstrap archive. The resulting checkpoint
-is still not connected to search; validate it before integrating it.
+The current teacher set contains 320 positions from four similar games. Low training MSE is not an Elo measurement; collect diverse positions and use held-out validation before drawing conclusions.
+
+## Preservation
+
+Do not delete existing checkpoints, training archives, or PGN games. Keep generated artifacts out of Git unless explicitly requested.
