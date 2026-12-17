@@ -77,3 +77,30 @@ python gui.py
 ```
 
 The pygame interface supports click-to-move and drag-and-drop, legal-move indicators, move highlighting, undo, restart, choosing the human side, and adjusting search depth with `+` / `-`. The engine searches on a background thread so the board remains responsive. Pawn promotions currently default to a queen. This is an initial GUI, not yet a full Chess.com feature set.
+
+## Bootstrap training
+
+Generate self-play positions with the current handcrafted search engine:
+
+```bash
+python self_play.py --games 8 --depth 2
+```
+
+This appends positions and side-to-move game-result targets to
+`data/selfplay_v1.npz`, and appends PGNs to `games/selfplay.pgn`.
+Then train the value network:
+
+```bash
+python train.py --epochs 5 --batch-size 64
+```
+
+Resume from `models/latest.pt` with:
+
+```bash
+python train.py --resume --epochs 5
+```
+
+This is a bootstrap pipeline, not strong teacher training: it learns from
+the current baseline engine's own game outcomes, and games reaching the ply
+cap are labeled as draws. The trained checkpoint is saved locally and is
+not yet connected to search. Preserve the generated dataset and checkpoints.
