@@ -1,4 +1,4 @@
-"""Train the HybridChess value network from saved self-play positions."""
+"""Train the HybridChess value network from saved positions."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ from neural_network import ChessValueNetwork
 def load_data(data_dir: Path) -> tuple[torch.Tensor, torch.Tensor]:
     files = sorted(data_dir.glob("*.npz"))
     if not files:
-        raise FileNotFoundError(f"No training data in {data_dir}. Run self_play.py first.")
+        raise FileNotFoundError(f"No training data in {data_dir}. Generate teacher or self-play data first.")
     xs, ys = [], []
     for path in files:
         with np.load(path) as archive:
@@ -42,6 +42,8 @@ def load_data(data_dir: Path) -> tuple[torch.Tensor, torch.Tensor]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train HybridChess value network.")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    parser.add_argument("--models-dir", type=Path, default=Path("models"),
+                        help="Directory for checkpoints (default: models)")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=0.0003)
@@ -57,18 +59,21 @@ def main() -> None:
     x, y = load_data(args.data_dir)
     print(f"Loaded {len(x):,} positions on {device}")
 
-    models_dir = Path("models")
+    models_dir = args.models_dir
     models_dir.mkdir(parents=True, exist_ok=True)
     latest_path = models_dir / "latest.pt"
     if latest_path.exists() and not args.resume:
         raise FileExistsError(
-            f"{latest_path} already exists. Use --resume to continue training "
-            "without overwriting the existing checkpoint with a fresh model."
+            f"{latest_path} already exists. Choose a new --models-dir or use --resume "
+            "only if you intentionally want to continue that exact experiment."
         )
+
     model = ChessValueNetwork(args.channels, args.blocks).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     start_epoch = 0
-    if args.resume and latest_path.exists():
+    if args.resume:
+        if not latest_path.exists():
+            raise FileNotFoundError(f"Cannot resume: {latest_path} does not exist.")
         checkpoint = torch.load(latest_path, map_location=device, weights_only=False)
         model.load_state_dict(checkpoint["model_state_dict"])
         if "optimizer_state_dict" in checkpoint:
@@ -102,7 +107,7 @@ def main() -> None:
         }
         torch.save(checkpoint, latest_path)
         torch.save(checkpoint, models_dir / f"cycle_{epoch:04d}.pt")
-        print(f"Epoch {epoch}: MSE={mean_loss:.6f}; checkpoint saved.")
+        print(f"Epoch {epoch}: MSE={mean_loss:.6f}; checkpoint saved to {models_dir}.")
     print("Training finished. Search does not use this checkpoint yet.")
 
 
