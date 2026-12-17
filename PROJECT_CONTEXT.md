@@ -1,0 +1,66 @@
+# HybridChess — Project Context
+
+Last updated: 2026-12-17
+Repository: https://github.com/lumitate1977/HybridChess
+Owner: lumitate1977
+
+## Project goal
+
+Build a strong, independently developed Python hybrid chess engine. The design combines a conventional search engine (negamax, alpha-beta, iterative deepening and later transposition tables) with a PyTorch neural network that evaluates chess positions. Improve it through measured experiments and self-play.
+
+This is a separate project from the user's existing StockfishNN project. Do not modify or merge the two projects unless explicitly requested.
+
+## User decisions
+
+- Approach: hybrid (traditional search + neural network).
+- Language: Python.
+- Primary goal: make the strongest engine realistically achievable.
+- Hardware: Windows desktop, AMD Ryzen 7 5800X, Radeon RX 6600 8GB, 32GB DDR4 RAM.
+- PyTorch CUDA is not assumed available on this AMD GPU. Start with CPU-compatible code; investigate supported AMD acceleration separately without blocking development.
+- User prefers practical, step-by-step development and wants this file updated when meaningful project decisions or milestones change.
+
+## Initial architecture
+
+- Board rules and legal move generation: python-chess.
+- Search: custom iterative-deepening negamax with alpha-beta pruning.
+- Baseline evaluation: handcrafted material and simple positional terms.
+- Neural evaluator: PyTorch residual convolutional value network.
+- Board input: 18 planes (12 piece planes, 4 castling-right planes, side-to-move plane, en-passant plane).
+- Training: future self-play/game-outcome data pipeline.
+- Interface: minimal UCI loop.
+- Data: NumPy archives / PGN.
+- Benchmarks: repeatable matches with color swaps and fixed time controls.
+
+## Repository layout
+
+- `engine.py`: command-line smoke test.
+- `search.py`: alpha-beta search and quiescence.
+- `evaluation.py`: handcrafted baseline evaluation.
+- `neural_network.py`: board encoding and value network.
+- `train.py`: training entry point scaffold.
+- `self_play.py`: random-play smoke test; not yet quality self-play.
+- `benchmark.py`: deterministic search smoke test.
+- `uci.py`: minimal UCI protocol.
+- `config.json`: initial settings.
+- `models/`, `data/`, `games/`, `logs/`: local artifact directories; large generated artifacts are git-ignored.
+
+## Current status — v0.1.0 scaffold
+
+The initial repository has a runnable handcrafted baseline search and minimal UCI support. The neural network and training/self-play modules are scaffolds; the network is not trained and is not yet connected to search. Do not claim neural strength or self-play learning is implemented until it is tested and integrated.
+
+## Immediate next steps
+
+1. Install dependencies on Windows and run `python engine.py`.
+2. Fix any runtime issues found by smoke tests.
+3. Add search correctness tests (mate finding, stalemate, legal move return, terminal positions).
+4. Add transposition table, principal-variation move ordering, killer/history heuristics, and robust time management.
+5. Add a validated neural inference wrapper and connect it as an optional evaluator.
+6. Define a versioned self-play dataset format and training targets.
+7. Add reproducible match testing against Stockfish with color swaps, fixed time controls, PGN output, and Elo confidence intervals.
+
+## Preservation rules
+
+- Never delete model checkpoints, replay/training data, or archived games unless the user explicitly asks.
+- Keep generated large artifacts out of Git by default; document backup/export practices before cleanup.
+- Preserve a known-good baseline and benchmark results before changing search or evaluation.
+- Update this file after meaningful architectural, configuration, or benchmark changes.
