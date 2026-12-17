@@ -27,15 +27,11 @@ def encode_board(board: chess.Board) -> torch.Tensor:
         planes[piece_plane[(piece.color, piece.piece_type)], rank, file] = 1.0
 
     for index, color in enumerate((chess.WHITE, chess.BLACK)):
-        for wing in (chess.KING_SIDE, chess.QUEEN_SIDE):
-            plane = 12 + index * 2 + (0 if wing == chess.KING_SIDE else 1)
-            if board.has_castling_rights(color) and board.has_kingside_castling_rights(color) == (wing == chess.KING_SIDE):
-                # Rights are encoded per color/wing below for clarity.
-                pass
-            allowed = (board.has_kingside_castling_rights(color) if wing == chess.KING_SIDE
-                       else board.has_queenside_castling_rights(color))
-            if allowed:
-                planes[plane].fill_(1.0)
+        # python-chess exposes these as Board methods, not module constants.
+        if board.has_kingside_castling_rights(color):
+            planes[12 + index * 2].fill_(1.0)
+        if board.has_queenside_castling_rights(color):
+            planes[13 + index * 2].fill_(1.0)
 
     if board.turn == chess.WHITE:
         planes[16].fill_(1.0)
