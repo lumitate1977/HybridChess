@@ -150,3 +150,14 @@ python train.py --resume --epochs 5
 - This verifies the current self-play data-generation and archive-write path on the user's Windows machine.
 - Important data-quality warning: all 320 positions currently receive draw outcomes because all four games were capped before a natural terminal result. Do not treat this as useful balanced value-training data; avoid starting the trainer on this batch alone.
 - Preserve both generated files. Do not reset or overwrite the archive.
+
+
+## Isolated checkpoint directories — 2026-12-17
+
+- User found that `models/latest.pt` already exists before starting the first Stockfish-teacher training run. Training was correctly stopped; do not resume that checkpoint automatically because it may belong to a different experiment.
+- Updated `train.py` with a `--models-dir` option. The default remains `models`, preserving existing command behavior, while experiments can write to a dedicated directory.
+- A fresh teacher-data experiment should use `--models-dir models/teacher_all`. This keeps its `latest.pt` and numbered epoch checkpoints separate from all existing checkpoints.
+- The trainer now refuses to overwrite an existing `latest.pt` in the selected output directory unless `--resume` is explicitly supplied. `--resume` now errors if that directory has no checkpoint.
+- GitHub commit: `f4e5e4e49bfb94d27f53aa974d8c43ddb4a5987a`.
+- Next command after pulling the update: `python train.py --data-dir data/teacher_all --models-dir models/teacher_all --epochs 5 --batch-size 32`.
+- This is still a small-data pipeline experiment; the network is not yet connected to search and no strength improvement should be inferred from training loss alone.
