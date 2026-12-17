@@ -87,29 +87,31 @@ The initial repository has a runnable handcrafted baseline search and minimal UC
 - The trained checkpoint is not yet connected to search. It must be evaluated before enabling it.
 - User must run the scripts locally; no self-play or model training has been executed on the user's computer yet.
 
-
 ## Stockfish teacher-data pipeline — 2026-12-17
 
-- User confirmed Stockfish is installed and supplied this executable path: `C:\Users\thoma\Downloads\stockfish\stockfish-windows-x86-64-universal.exe`.
+- User confirmed Stockfish is installed and supplied this executable path: `C:\\Users\\thoma\\Downloads\\stockfish\\stockfish-windows-x86-64-universal.exe`.
 - Added `generate_teacher_data.py`. It reads the existing `games/selfplay.pgn`, selects evenly spaced positions (64 by default), evaluates each with Stockfish UCI at depth 10 by default, and encodes the resulting score from the side-to-move perspective.
 - Centipawn evaluations are mapped to [-1, 1] with `tanh(cp / 600)`; mate scores map to +/-1.
 - Output defaults to `data/teacher/stockfish_teacher_v1.npz`, separate from and non-destructive to `data/selfplay_v1.npz` and `games/selfplay.pgn`.
 - Existing output is not overwritten unless `--append` is explicitly passed. The default sample is 64 positions; `--max-positions 0` evaluates all positions.
-- Training should use `python train.py --data-dir data/teacher --epochs 5 --batch-size 64` so the weak all-draw bootstrap archive in the parent `data` directory is excluded.
-- User's supplied executable is configured as the default path in the script. It can be overridden with `--engine`.
-- README documents the teacher workflow. This is implemented in GitHub but has not yet been run on the user's PC. Next: pull, run the script, and share the complete output or traceback. Do not start training until the teacher archive is successfully created and inspected.
-
+- README documents the teacher workflow. User's supplied executable is configured as the default path in the script and can be overridden with `--engine`.
 
 ## First Stockfish teacher batch verified — 2026-12-17
 
 - User ran `generate_teacher_data.py` successfully using the configured local Stockfish executable.
 - The script read 320 archived positions and evaluated 64 evenly spaced positions at Stockfish depth 10.
 - All 64 evaluations completed and were saved to `data/teacher/stockfish_teacher_v1.npz`.
-- Reported sample targets ranged from approximately -0.262 to +0.508; all were bounded and expressed from the side-to-move perspective.
 - This confirms Stockfish UCI startup, analysis, score conversion, board encoding, and teacher archive writing on the user's Windows PC.
-- Do not train on only 64 samples as a serious model; use all 320 archived positions for a more useful initial experiment. To keep the existing 64-sample archive untouched, create a separate all-position archive under a separate data directory, e.g. `python generate_teacher_data.py --max-positions 0 --output data/teacher_all/stockfish_teacher_all_v1.npz`.
-- Then train only from that directory with `python train.py --data-dir data/teacher_all --epochs 5 --batch-size 32`. This avoids mixing in the weak all-draw bootstrap dataset or duplicating the existing 64-sample archive.
-- The dataset is still small and comes from only four similar baseline self-play games; treat training as a pipeline smoke test, not a meaningful strength improvement. The trained network remains disconnected from search.
+- The 64-position dataset is small and should remain preserved as an initial test batch.
+
+## Full 320-position Stockfish teacher dataset verified — 2026-12-17
+
+- User confirmed successful completion of `python generate_teacher_data.py --max-positions 0 --output data/teacher_all/stockfish_teacher_all_v1.npz`.
+- This generated a separate all-position teacher archive at `data/teacher_all/stockfish_teacher_all_v1.npz`, containing Stockfish evaluations for all 320 positions in the existing self-play PGN.
+- The original 64-position teacher archive, all-draw bootstrap NPZ, and PGN archive remain separate and should be preserved.
+- Next safe experiment: train only from `data/teacher_all` with `python train.py --data-dir data/teacher_all --epochs 5 --batch-size 32`. This avoids mixing the weak all-draw bootstrap archive or the separate 64-position archive.
+- Before running, check whether `models/latest.pt` already exists. The trainer's fresh-training guard should prevent accidental overwrite; do not use `--resume` automatically, because that would continue an existing checkpoint on this small new dataset. If a checkpoint exists, stop and choose a separate checkpoint strategy rather than overwriting it.
+- The 320 positions originate from only four similar baseline-engine games, so this training run is a pipeline experiment, not evidence of playing-strength improvement. The neural network is still not connected to search.
 
 ## Training commands
 
@@ -136,7 +138,7 @@ python train.py --resume --epochs 5
   - Game 3/4: draw, 80 positions.
 - The command used the configured 80-ply cap. Since capped unfinished games are currently adjudicated as draws, these games produce draw labels for all saved positions. This is a weak/noisy training signal and should not be used as the first training batch without review.
 - Game 4 output has not yet been reported. The run demonstrates that the previous chess.KING_SIDE startup error is no longer blocking execution, but the complete batch and dataset write are not yet confirmed.
-- Next engineering task: improve self-play targets before training. Prefer a teacher evaluation at each saved position (e.g. Stockfish, if available) or a carefully designed adjudication scheme; simply labeling every position from a ply-capped game as a draw risks teaching the value network to predict draws indiscriminately.
+- Next engineering task: improve self-play targets before training. Prefer a teacher evaluation at each saved position (e.g. Stockfish, if available) or a carefully designed adjudication scheme; simply labeling every capped position as a draw risks teaching the value network to predict draws indiscriminately.
 - Do not delete or overwrite any existing self-play archive, PGN, or checkpoints while changing this pipeline.
 
 ## First complete self-play batch — 2026-12-17
@@ -148,4 +150,3 @@ python train.py --resume --epochs 5
 - This verifies the current self-play data-generation and archive-write path on the user's Windows machine.
 - Important data-quality warning: all 320 positions currently receive draw outcomes because all four games were capped before a natural terminal result. Do not treat this as useful balanced value-training data; avoid starting the trainer on this batch alone.
 - Preserve both generated files. Do not reset or overwrite the archive.
-- Next task before training: improve target generation. Check whether Stockfish is available as an external teacher; if not, implement a less misleading capped-game target strategy and/or let games continue longer with a principled adjudication method. A teacher-evaluation target is preferred over labeling every capped position as a draw.
