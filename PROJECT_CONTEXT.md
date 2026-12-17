@@ -87,6 +87,18 @@ The initial repository has a runnable handcrafted baseline search and minimal UC
 - The trained checkpoint is not yet connected to search. It must be evaluated before enabling it.
 - User must run the scripts locally; no self-play or model training has been executed on the user's computer yet.
 
+
+## Stockfish teacher-data pipeline — 2026-12-17
+
+- User confirmed Stockfish is installed and supplied this executable path: `C:\Users\thoma\Downloads\stockfish\stockfish-windows-x86-64-universal.exe`.
+- Added `generate_teacher_data.py`. It reads the existing `games/selfplay.pgn`, selects evenly spaced positions (64 by default), evaluates each with Stockfish UCI at depth 10 by default, and encodes the resulting score from the side-to-move perspective.
+- Centipawn evaluations are mapped to [-1, 1] with `tanh(cp / 600)`; mate scores map to +/-1.
+- Output defaults to `data/teacher/stockfish_teacher_v1.npz`, separate from and non-destructive to `data/selfplay_v1.npz` and `games/selfplay.pgn`.
+- Existing output is not overwritten unless `--append` is explicitly passed. The default sample is 64 positions; `--max-positions 0` evaluates all positions.
+- Training should use `python train.py --data-dir data/teacher --epochs 5 --batch-size 64` so the weak all-draw bootstrap archive in the parent `data` directory is excluded.
+- User's supplied executable is configured as the default path in the script. It can be overridden with `--engine`.
+- README documents the teacher workflow. This is implemented in GitHub but has not yet been run on the user's PC. Next: pull, run the script, and share the complete output or traceback. Do not start training until the teacher archive is successfully created and inspected.
+
 ## Training commands
 
 ```bash
