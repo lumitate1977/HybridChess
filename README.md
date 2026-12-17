@@ -67,3 +67,13 @@ See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the living technical plan and d
 ## Disclaimer
 
 This is an experimental hobby chess engine, not a competitive replacement for Stockfish. Strength will be measured empirically as the project develops.
+
+## Graphical interface
+
+Install dependencies with `pip install -r requirements.txt`, then launch the desktop board with:
+
+```bash
+python gui.py
+```
+
+The pygame interface supports click-to-move and drag-and-drop, legal-move indicators, move highlighting, undo, restart, choosing the human side, and adjusting search depth with `+` / `-`. The engine searches on a background thread so the board remains responsive. Pawn promotions currently default to a queen. This is an initial GUI, not yet a full Chess.com feature set.
