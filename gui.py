@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import queue
 import threading
-from pathlib import Path
 
 import chess
 import pygame
@@ -120,8 +119,6 @@ class HybridChessGUI:
     def try_move(self, move: chess.Move) -> None:
         if move not in self.board.legal_moves:
             return
-        if self.board.piece_type_at(move.from_square) == chess.PAWN and chess.square_rank(move.to_square) in (0, 7):
-            move.promotion = chess.QUEEN
         self.board.push(move)
         self.history.append(self.board.copy())
         self.selected = None
@@ -129,6 +126,35 @@ class HybridChessGUI:
         self.dragging = False
         self.update_status()
         self.start_engine_if_needed()
+
+    def begin_drag(self, pos: tuple[int, int]) -> None:
+        if self.engine_thinking or self.board.turn != self.human_color or self.board.is_game_over():
+            return
+        square = self.square_at(pos)
+        if square is None:
+            return
+        piece = self.board.piece_at(square)
+        if piece and piece.color == self.human_color:
+            self.selected = square
+            self.legal_targets = [m for m in self.board.legal_moves if m.from_square == square]
+            self.dragging = True
+            self.drag_pos = pos
+
+    def end_drag(self, pos: tuple[int, int]) -> None:
+        if not self.dragging or self.selected is None:
+            self.handle_click(pos)
+            self.dragging = False
+            return
+        target = self.square_at(pos)
+        if target is not None:
+            candidates = [m for m in self.legal_targets if m.to_square == target]
+            if candidates:
+                # Default to queen when promoting.
+                move = next((m for m in candidates if m.promotion == chess.QUEEN), candidates[0])
+                self.try_move(move)
+                return
+        self.dragging = False
+        self.drag_pos = (0, 0)
 
     def handle_click(self, pos: tuple[int, int]) -> None:
         if self.engine_thinking or self.board.turn != self.human_color or self.board.is_game_over():
@@ -283,7 +309,11 @@ class HybridChessGUI:
                     elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                         self.engine_depth = max(1, self.engine_depth - 1)
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.handle_click(event.pos)
+                    self.begin_drag(event.pos)
+                elif event.type == pygame.MOUSEMOTION and self.dragging:
+                    self.drag_pos = event.pos
+                elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                    self.end_drag(event.pos)
             self.screen.fill(BG)
             self.draw_board()
             self.draw_panel()
