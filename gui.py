@@ -170,7 +170,8 @@ class HybridChessGUI:
             return
         candidates = [m for m in self.legal_targets if m.to_square == square]
         if candidates:
-            self.try_move(candidates[0])
+            move = next((m for m in candidates if m.promotion == chess.QUEEN), candidates[0])
+            self.try_move(move)
         elif piece and piece.color == self.human_color:
             self.selected = square
             self.legal_targets = [m for m in self.board.legal_moves if m.from_square == square]
