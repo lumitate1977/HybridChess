@@ -49,9 +49,10 @@ python uci.py
 | `search.py` | Iterative-deepening alpha-beta search |
 | `evaluation.py` | Handcrafted baseline evaluation |
 | `neural_network.py` | PyTorch value network and board encoding |
-| `train.py` | Training entry point (being developed) |
-| `self_play.py` | Self-play data generation (being developed) |
-| `benchmark.py` | Match/benchmark utilities (being developed) |
+| `train.py` | Training entry point |
+| `self_play.py` | Baseline-engine self-play data generation |
+| `generate_teacher_data.py` | Stockfish-supervised value-target generation from PGN archives |
+| `benchmark.py` | Match/benchmark utilities |
 | `uci.py` | UCI protocol loop |
 
 ## Development principles
@@ -78,7 +79,7 @@ python gui.py
 
 The pygame interface supports click-to-move and drag-and-drop, legal-move indicators, move highlighting, undo, restart, choosing the human side, and adjusting search depth with `+` / `-`. The engine searches on a background thread so the board remains responsive. Pawn promotions currently default to a queen. This is an initial GUI, not yet a full Chess.com feature set.
 
-## Bootstrap training
+## Bootstrap self-play
 
 Generate self-play positions with the current handcrafted search engine:
 
@@ -88,19 +89,40 @@ python self_play.py --games 8 --depth 2
 
 This appends positions and side-to-move game-result targets to
 `data/selfplay_v1.npz`, and appends PGNs to `games/selfplay.pgn`.
-Then train the value network:
+Games reaching the ply cap are currently labeled as draws, which can produce
+poor training targets. Keep this bootstrap archive separate from teacher data.
 
-```bash
-python train.py --epochs 5 --batch-size 64
+## Stockfish teacher data
+
+The teacher-data script reads archived games from `games/selfplay.pgn`,
+evaluates selected positions with a local Stockfish executable, and saves
+side-to-move value targets separately at
+`data/teacher/stockfish_teacher_v1.npz`. It does not modify the original
+self-play NPZ or PGN.
+
+On the configured Windows machine, the default executable path is:
+
+```text
+C:\Users\thoma\Downloads\stockfish\stockfish-windows-x86-64-universal.exe
 ```
 
-Resume from `models/latest.pt` with:
+Generate a small first batch (64 positions at depth 10 by default):
 
 ```bash
-python train.py --resume --epochs 5
+python generate_teacher_data.py
 ```
 
-This is a bootstrap pipeline, not strong teacher training: it learns from
-the current baseline engine's own game outcomes, and games reaching the ply
-cap are labeled as draws. The trained checkpoint is saved locally and is
-not yet connected to search. Preserve the generated dataset and checkpoints.
+To evaluate every position in the PGN archive, use `--max-positions 0`.
+To choose another executable, pass `--engine "C:\path\to\stockfish.exe"`.
+The script refuses to overwrite an existing teacher archive unless
+`--append` is supplied. Use a different `--output` path for a separate run.
+
+Train only on the Stockfish-labelled dataset:
+
+```bash
+python train.py --data-dir data/teacher --epochs 5 --batch-size 64
+```
+
+The trainer's data directory is deliberate: pointing it at `data` would
+also load the weak capped-draw bootstrap archive. The resulting checkpoint
+is still not connected to search; validate it before integrating it.
