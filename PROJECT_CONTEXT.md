@@ -94,3 +94,11 @@ python self_play.py --games 8 --depth 2
 python train.py --epochs 5 --batch-size 64
 python train.py --resume --epochs 5
 ```
+
+## Latest bug fix — board encoding / self-play startup
+
+- User ran the initial self-play command and hit an `AttributeError` in `neural_network.py`: this python-chess version does not expose `chess.KING_SIDE` or `chess.QUEEN_SIDE` module constants.
+- Fixed castling-plane encoding to call `board.has_kingside_castling_rights(color)` and `board.has_queenside_castling_rights(color)` directly. The four castling planes remain ordered White kingside, White queenside, Black kingside, Black queenside.
+- GitHub commit: `ad4599c0cfadcab3687939e89c53d877c132ca35`.
+- This is a source-level fix; it has not yet been run on the user's Windows machine. The self-play batch and training have therefore not been confirmed successful.
+- Next verification: pull the commit, rerun the small self-play batch, and share the complete output or next traceback. Do not start training until self-play creates or appends the dataset successfully.
