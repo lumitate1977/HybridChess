@@ -114,3 +114,14 @@ python train.py --resume --epochs 5
 - Game 4 output has not yet been reported. The run demonstrates that the previous chess.KING_SIDE startup error is no longer blocking execution, but the complete batch and dataset write are not yet confirmed.
 - Next engineering task: improve self-play targets before training. Prefer a teacher evaluation at each saved position (e.g. Stockfish, if available) or a carefully designed adjudication scheme; simply labeling every position from a ply-capped game as a draw risks teaching the value network to predict draws indiscriminately.
 - Do not delete or overwrite any existing self-play archive, PGN, or checkpoints while changing this pipeline.
+
+## First complete self-play batch — 2026-12-17
+
+- User confirmed the first 4-game self-play command completed successfully after the board-encoding fix.
+- Results: all four games reached the 80-ply cap and were recorded as draws; each game contributed 80 positions.
+- Dataset successfully saved/appended at `data/selfplay_v1.npz`: 320 positions.
+- PGN archive successfully saved/appended at `games/selfplay.pgn`.
+- This verifies the current self-play data-generation and archive-write path on the user's Windows machine.
+- Important data-quality warning: all 320 positions currently receive draw outcomes because all four games were capped before a natural terminal result. Do not treat this as useful balanced value-training data; avoid starting the trainer on this batch alone.
+- Preserve both generated files. Do not reset or overwrite the archive.
+- Next task before training: improve target generation. Check whether Stockfish is available as an external teacher; if not, implement a less misleading capped-game target strategy and/or let games continue longer with a principled adjudication method. A teacher-evaluation target is preferred over labeling every capped position as a draw.
