@@ -161,3 +161,20 @@ python train.py --resume --epochs 5
 - GitHub commit: `f4e5e4e49bfb94d27f53aa974d8c43ddb4a5987a`.
 - Next command after pulling the update: `python train.py --data-dir data/teacher_all --models-dir models/teacher_all --epochs 5 --batch-size 32`.
 - This is still a small-data pipeline experiment; the network is not yet connected to search and no strength improvement should be inferred from training loss alone.
+
+
+## First Stockfish-teacher training run completed — 2026-12-17
+
+- User successfully trained a fresh value-network experiment using only `data/teacher_all`, with checkpoints isolated under `models/teacher_all`.
+- Command used: `python train.py --data-dir data/teacher_all --models-dir models/teacher_all --epochs 5 --batch-size 32`.
+- Reported training MSE by epoch:
+  - Epoch 1: 0.055477
+  - Epoch 2: 0.011818
+  - Epoch 3: 0.006787
+  - Epoch 4: 0.003681 (lowest)
+  - Epoch 5: 0.003836
+- Training completed and checkpoints were saved to `models/teacher_all`. Epoch 5's small increase after epoch 4 is a reason to monitor overfitting, not proof of it.
+- The loss reduction shows the network fit this small training set; it does not demonstrate generalization or improved playing strength. The 320 positions came from four similar baseline-engine games.
+- Existing `models/latest.pt`, the 64-position teacher archive, the all-draw bootstrap dataset, the full teacher archive, and PGN games must remain preserved.
+- The neural network is still not connected to search. Do not claim that the engine now plays using this trained checkpoint.
+- Next validation step: create a held-out Stockfish-labelled dataset from positions not used in training, then evaluate the checkpoint on that held-out set. Avoid randomly splitting near-duplicate positions from the same few games if possible; a new set of games/positions is preferable. Keep the test archive and checkpoints separate from existing artifacts.
